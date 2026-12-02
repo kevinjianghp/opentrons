@@ -18,10 +18,11 @@ metadata = {
     "protocolName": "PCR Protocol with TC Auto Sealing Lid ABR OFF",
     "author": "Rami Farawi <ndiehl@opentrons.com",
 }
-requirements = {"robotType": "Flex", "apiLevel": "2.27"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
 
 LiquidMap = Dict[str, List[Dict[str, Union[Well, List[Well], float]]]]
 LIQUID_COLORS = ["#008000", "#A52A2A", "#00FFFF", "#0000FF", "#800080"]
+ABR_TEST = True # True = return tips and lid, False = drop tips and lid
 
 
 def add_parameters(parameters: ParameterContext) -> None:
@@ -41,11 +42,12 @@ def add_parameters(parameters: ParameterContext) -> None:
         description="True means use lid.",
         default=False,
     )
-    parameters.add_csv_file(
-        variable_name="parameters_csv",
-        display_name="Sample CSV",
-        description="CSV File for Protocol.",
-    )
+    if not ABR_TEST:
+        parameters.add_csv_file(
+            variable_name="parameters_csv",
+            display_name="Sample CSV",
+            description="CSV File for Protocol.",
+        )
     parameters.add_bool(
         variable_name="deck_riser",
         display_name="Deck Riser",
@@ -110,7 +112,10 @@ def probe_wells(
             pipette.active_channels > 1 and well.well_name.startswith("A")
         ):
             heights[well.parent.name, well] = pipette.measure_liquid_height(well)
-    if pipette.active_channels != pipette.channels:
+    if ABR_TEST is True:
+        pipette.return_tip()
+        pipette.reset_tipracks()
+    elif pipette.active_channels != pipette.channels:
         pipette.drop_tip()
     else:
         pipette.return_tip()
@@ -160,7 +165,10 @@ def clean_up_plates(
                 pipette.transfer(
                     vol_transfer, well, liquid_waste.top(), new_tip="never"
                 )
-    if pipette.active_channels != pipette.channels:
+    if ABR_TEST is True:
+        pipette.return_tip()
+        pipette.reset_tipracks()
+    elif pipette.active_channels != pipette.channels:
         pipette.drop_tip()
     else:
         pipette.return_tip()
@@ -172,7 +180,14 @@ def run(protocol: ProtocolContext) -> None:
 
     pipette_mount = protocol.params.pipette_mount  # type: ignore[attr-defined]
     disposable_lid = protocol.params.disposable_lid  # type: ignore[attr-defined]
-    parsed_csv = protocol.params.parameters_csv.parse_as_csv()  # type: ignore[attr-defined]
+    if ABR_TEST:
+        import csv
+        with open('/userfs/media/sda1/2_samplevols.csv', newline='') as csv_file:
+        # with open('/Users/kevin_jiang/Downloads/2_samplevols.csv', newline='') as csv_file:
+            parsed_csv = list(csv.reader(csv_file, delimiter=',', skipinitialspace=True))
+            csv_file.close()
+    else:
+        parsed_csv = protocol.params.parameters_csv.parse_as_csv()  # type: ignore[attr-defined]
     deck_riser = protocol.params.deck_riser  # type: ignore[attr-defined]
     deactivate_modules_bool = protocol.params.deactivate_modules  # type: ignore[attr-defined]
     probe_height_bool = protocol.params.probe_liquid_height  # type: ignore[attr-defined]
@@ -246,8 +261,18 @@ def run(protocol: ProtocolContext) -> None:
     # adding water
     protocol.comment("\n\n----------ADDING WATER----------\n")
     p50.pick_up_tip()
-    p50.aspirate(40, water)  # prewet
+    if ABR_TEST is True:
+        try:
+            p50.aspirate(40, water)
+        except Exception as e:
+            protocol.comment("Empty well, need to add water")
+            p50.aspirate(40, liquid_waste)
+            p50.dispense(40, water)
+            p50.aspirate(40, water)
+    else:
+        p50.aspirate(40, water)  # prewet
     p50.dispense(40, water)
+    p50.blow_out()
     parsed_csv = parsed_csv[1:]
     num_of_rows = len(parsed_csv)
     for row_index in range(num_of_rows):
@@ -262,11 +287,32 @@ def run(protocol: ProtocolContext) -> None:
 
         p50.configure_for_volume(water_vol)
         p50.prepare_to_aspirate()
-        p50.aspirate(
-            water_vol,
-            location=water.meniscus(z=meniscus_z, target="start"),
-            end_location=water.meniscus(z=meniscus_z, target="end"),
-        )
+        protocol.delay(seconds=0.1)
+        if ABR_TEST is True:
+            try:
+                p50.aspirate(
+                    water_vol,
+                    location=water.meniscus(z=meniscus_z, target="start"),
+                    end_location=water.meniscus(z=meniscus_z, target="end"),
+                )
+            except Exception as e:
+                protocol.comment("well empty, need to add Water")
+                p50.aspirate(40, liquid_waste)
+                p50.dispense(
+                    40,
+                    location=water[dest_well].meniscus(z=2, target="start"),
+                )
+                p50.aspirate(
+                    water_vol,
+                    location=water.meniscus(z=meniscus_z, target="start"),
+                    end_location=water.meniscus(z=meniscus_z, target="end"),
+                )
+        else:
+            p50.aspirate(
+                water_vol,
+                location=water.meniscus(z=meniscus_z, target="start"),
+                end_location=water.meniscus(z=meniscus_z, target="end"),
+            )
         p50.dispense(
             water_vol,
             location=dest_plate_1[dest_well].meniscus(z=2, target="start"),
@@ -275,7 +321,10 @@ def run(protocol: ProtocolContext) -> None:
         )
         p50.configure_for_volume(50)
         p50.blow_out()
-    p50.drop_tip()
+    if ABR_TEST is True:
+        p50.return_tip()
+    else:
+        p50.drop_tip()
 
     # adding Mastermix
     protocol.comment("\n\n----------ADDING MASTERMIX----------\n")
@@ -290,8 +339,12 @@ def run(protocol: ProtocolContext) -> None:
         mmx_tube_check = mmx_tube
         mmx_tube = row[4]
         if mmx_tube_check != mmx_tube:
-            p50.drop_tip()
-            p50.pick_up_tip()
+            if ABR_TEST is True:
+                p50.return_tip()
+                p50.pick_up_tip()
+            else:
+                p50.drop_tip()
+                p50.pick_up_tip()
 
         if not p50.has_tip:
             p50.pick_up_tip()
@@ -302,11 +355,34 @@ def run(protocol: ProtocolContext) -> None:
         if mmx_vol == 0:
             break
         p50.configure_for_volume(mmx_vol)
-        p50.aspirate(
-            mmx_vol,
-            location=reagent_rack[mmx_tube].meniscus(z=meniscus_z, target="start"),
-            end_location=reagent_rack[mmx_tube].meniscus(z=meniscus_z, target="end"),
-        )
+        p50.prepare_to_aspirate()
+        protocol.delay(seconds=0.1)
+        if ABR_TEST is True:
+            try:
+                p50.aspirate(
+                    mmx_vol,
+                    location=reagent_rack[mmx_tube].meniscus(z=meniscus_z, target="start"),
+                    end_location=reagent_rack[mmx_tube].meniscus(z=meniscus_z, target="end"),
+                )
+            except Exception as e:
+                protocol.comment("well empty, need to add Mastermix")
+                p50.aspirate(40, liquid_waste)
+                p50.dispense(
+                    40,
+                    location=reagent_rack[dest_well].meniscus(z=2, target="start"),
+                )
+                p50.blow_out()
+                p50.aspirate(
+                    mmx_vol,
+                    location=reagent_rack[mmx_tube].meniscus(z=meniscus_z, target="start"),
+                    end_location=reagent_rack[mmx_tube].meniscus(z=meniscus_z, target="end"),
+                )
+        else:
+            p50.aspirate(
+                mmx_vol,
+                location=reagent_rack[mmx_tube].meniscus(z=meniscus_z, target="start"),
+                end_location=reagent_rack[mmx_tube].meniscus(z=meniscus_z, target="end"),
+            )
         p50.dispense(
             mmx_vol,
             location=dest_plate_1[dest_well].meniscus(z=2, target="start"),
@@ -316,9 +392,15 @@ def run(protocol: ProtocolContext) -> None:
         p50.blow_out()
         p50.touch_tip()
         p50.configure_for_volume(50)
-        p50.drop_tip()
+        if ABR_TEST is True:
+            p50.return_tip()
+        else:
+            p50.drop_tip()
     if p50.has_tip:
-        p50.drop_tip()
+        if ABR_TEST is True:
+            p50.return_tip()
+        else:
+            p50.drop_tip()
 
     # adding DNA
     protocol.comment("\n\n----------ADDING DNA----------\n")
@@ -335,32 +417,67 @@ def run(protocol: ProtocolContext) -> None:
         if dna_vol == 0:
             break
         p50.configure_for_volume(dna_vol)
-        p50.aspirate(
-            dna_vol,
-            location=source_plate_1[dest_and_source_well].meniscus(
-                z=meniscus_z, target="start"
-            ),
-            end_location=source_plate_1[dest_and_source_well].meniscus(
-                z=meniscus_z, target="end"
-            ),
-        )
+        p50.prepare_to_aspirate()
+        protocol.delay(seconds=0.1)
+        if ABR_TEST is True:
+            try:
+                p50.aspirate(
+                    dna_vol,
+                    location=source_plate_1[dest_and_source_well].meniscus(
+                        z=meniscus_z, target="start"
+                    ),
+                    end_location=source_plate_1[dest_and_source_well].meniscus(
+                        z=meniscus_z, target="end"
+                    ),
+                )
+            except Exception as e:
+                protocol.comment("well empty, need to add DNA")
+                p50.aspirate(40, liquid_waste)
+                p50.dispense(
+                    40,
+                    location=source_plate_1[dest_and_source_well].meniscus(z=2, target="start"),
+                    end_location=source_plate_1[dest_and_source_well].meniscus(z=2, target="end"),
+                )
+                p50.blow_out()
+                p50.aspirate(
+                    dna_vol,
+                    location=source_plate_1[dest_and_source_well].meniscus(z=2, target="start"),
+                    end_location=source_plate_1[dest_and_source_well].meniscus(z=2, target="end"),
+                )
+        else:
+            p50.aspirate(
+                dna_vol,
+                location=source_plate_1[dest_and_source_well].meniscus(
+                    z=meniscus_z, target="start"
+                ),
+                end_location=source_plate_1[dest_and_source_well].meniscus(
+                    z=meniscus_z, target="end"
+                ),
+            )
         p50.dispense(
             dna_vol,
             location=dest_plate_1[dest_and_source_well].meniscus(z=2, target="start"),
             end_location=dest_plate_1[dest_and_source_well].meniscus(z=2, target="end"),
             rate=0.5,
         )
+        p50.blow_out()
 
         p50.mix(
             10,
             0.7 * rxn_vol if 0.7 * rxn_vol < 30 else 30,
             dest_plate_1[dest_and_source_well],
         )
-        p50.drop_tip()
+        if ABR_TEST is True:
+            p50.return_tip()
+        else:
+            p50.drop_tip()
         p50.configure_for_volume(50)
     # A zero-volume row breaks out of the loop with a tip still attached.
     if p50.has_tip:
-        p50.drop_tip()
+        if ABR_TEST is True:
+            p50.return_tip()
+        else:
+            p50.drop_tip()
 
     protocol.comment("\n\n-----------Running PCR------------\n")
 

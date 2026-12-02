@@ -23,7 +23,7 @@ metadata = {
     "description": "Redistribute recovered water and reset labware.",
 }
 
-requirements = {"robotType": "Flex", "apiLevel": "2.28"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
 
 # Must match the forward protocol.
 COLUMNS = 4
@@ -198,7 +198,7 @@ def run(protocol: ProtocolContext) -> None:
     protocol.load_labware("opentrons_flex_96_tiprack_50ul", "9")
     tiprack_200_3 = protocol.load_labware("opentrons_flex_96_tiprack_200ul", "11")
     return_reservoir = protocol.load_labware(
-        "nest_1_reservoir_195ml", "A3", "Return Reservoir"
+        "nest_1_reservoir_290ml", "A3", "Return Reservoir"
     )
     recovered_water = protocol.define_liquid(
         name="Recovered water",

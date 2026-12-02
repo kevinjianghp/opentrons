@@ -16,7 +16,7 @@ metadata = {
     "protocolName": "Flex ZymoBIOMICS Magbead DNA Extraction: Cells: NOABRFOLDER",
 }
 
-requirements = {"robotType": "Flex", "apiLevel": "2.28"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
 
 """
 Slot A1: Tips 1000

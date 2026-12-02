@@ -21,13 +21,14 @@ metadata = {
     "author": "Opentrons",
     "description": "Water-only reset after the matching PCR protocol.",
 }
-requirements = {"robotType": "Flex", "apiLevel": "2.28"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
 
 # Must match the forward protocol's starting liquid map.
 WATER_START_VOLUME = 500.0
 MASTERMIX_START_VOLUME = 500.0
 DNA_START_VOLUME = 100.0
 MAX_TRANSFER = 50.0
+ABR_TEST = True # True = return tips and lid, False = drop tips and lid
 
 
 def add_parameters(parameters: ParameterContext) -> None:
@@ -56,11 +57,12 @@ def add_parameters(parameters: ParameterContext) -> None:
         description="True means use lid.",
         default=False,
     )
-    parameters.add_csv_file(
-        variable_name="parameters_csv",
-        display_name="Sample CSV",
-        description="CSV File for Protocol.",
-    )
+    if ABR_TEST is not True:
+        parameters.add_csv_file(
+            variable_name="parameters_csv",
+            display_name="Sample CSV",
+            description="CSV File for Protocol.",
+        )
     parameters.add_bool(
         variable_name="deck_riser",
         display_name="Deck Riser",
@@ -98,6 +100,7 @@ def _restore_volume(
         chunk = min(remaining, MAX_TRANSFER)
         pipette.aspirate(chunk, waste.bottom(z=1))
         pipette.dispense(chunk, destination.top(z=-2))
+        pipette.blow_out()
         remaining -= chunk
 
 

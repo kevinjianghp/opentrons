@@ -21,7 +21,7 @@ metadata = {
     "description": "Recover post-cleanup liquid and reset movable labware.",
 }
 
-requirements = {"robotType": "Flex", "apiLevel": "2.28"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
 
 
 def add_parameters(parameters: protocol_api.ParameterContext) -> None:
@@ -81,6 +81,8 @@ def run(protocol: protocol_api.ProtocolContext) -> None:
         "the original overrides/ignores them in its executed path."
     )
 
+    ABR_TEST = True # Ture (No trash nor waste chute, use slot D3 for recycle) or False
+
     thermocycler: ThermocyclerContext = protocol.load_module(
         "thermocycler module gen2"
     )  # type: ignore[assignment]
@@ -88,16 +90,27 @@ def run(protocol: protocol_api.ProtocolContext) -> None:
         "opentrons_96_wellplate_200ul_pcr_full_skirt",
         "Sample Plate 3 end state",
     )
-    sample_plate_1 = protocol.load_labware(
-        "opentrons_96_wellplate_200ul_pcr_full_skirt",
-        OFF_DECK,
-        "Sample Plate 1 retained off deck",
-    )
-    sample_plate_2 = protocol.load_labware(
-        "opentrons_96_wellplate_200ul_pcr_full_skirt",
-        OFF_DECK,
-        "Sample Plate 2 retained off deck",
-    )
+
+    if ABR_TEST:
+        sample_plate_1 = protocol.load_labware(
+            "opentrons_96_wellplate_200ul_pcr_full_skirt",
+            "D3",
+            "Sample Plate 1 end state",
+        )
+        sample_plate_2 = sample_plate_1.load_labware(
+            "opentrons_96_wellplate_200ul_pcr_full_skirt"
+        )
+    else:
+        sample_plate_1 = protocol.load_labware(
+            "opentrons_96_wellplate_200ul_pcr_full_skirt",
+            OFF_DECK,
+            "Sample Plate 1 retained off deck",
+        )
+        sample_plate_2 = protocol.load_labware(
+            "opentrons_96_wellplate_200ul_pcr_full_skirt",
+            OFF_DECK,
+            "Sample Plate 2 retained off deck",
+        )
 
     protocol.load_labware("greiner_384_wellplate_240ul", "B2", "Reagent Plate 2")
     temp_module: Optional[TemperatureModuleContext] = None
@@ -124,11 +137,12 @@ def run(protocol: protocol_api.ProtocolContext) -> None:
     cleanup_plate_2 = mag_block.load_labware(
         "nest_96_wellplate_2ml_deep", "Cleanup Plate 2 end state"
     )
-    cleanup_plate_1 = protocol.load_labware(
-        "nest_96_wellplate_2ml_deep",
-        OFF_DECK,
-        "Cleanup Plate 1 retained off deck",
-    )
+    if not ABR_TEST:
+        cleanup_plate_1 = protocol.load_labware(
+            "nest_96_wellplate_2ml_deep",
+            OFF_DECK,
+            "Cleanup Plate 1 retained off deck",
+        )
 
     stacker_20_used: FlexStackerContext = protocol.load_module(
         "flexStackerModuleV1", "A4"
@@ -146,6 +160,10 @@ def run(protocol: protocol_api.ProtocolContext) -> None:
         "flexStackerModuleV1", "D4"
     )  # type: ignore[assignment]
     stacker_50_source.set_stored_labware("opentrons_flex_96_tiprack_50ul", count=6)
+    if ABR_TEST:
+        cleanup_plate_1 = stacker_20_source.load_labware(
+            "nest_96_wellplate_2ml_deep", "Cleanup Plate 2"
+        )
 
     protocol.load_labware(
         "opentrons_flex_96_tiprack_20ul",
@@ -184,11 +202,39 @@ def run(protocol: protocol_api.ProtocolContext) -> None:
         "Reversed the final 31 uL elution transfer and the preceding 32 uL RSB addition."
     )
 
-    protocol.move_labware(cleanup_plate_2, stacker_50_source, use_gripper=True)
-    protocol.move_labware(cleanup_plate_1, mag_block, use_gripper=False)
-    protocol.move_labware(sample_plate_3, "A2", use_gripper=True)
-    protocol.move_labware(sample_plate_2, sample_plate_3, use_gripper=False)
-    protocol.move_labware(sample_plate_1, thermocycler, use_gripper=False)
+    if ABR_TEST:
+        protocol.move_labware(
+            labware=sample_plate_3,
+            new_location="A2",
+            use_gripper=True,
+        )
+        protocol.move_labware(
+            labware=sample_plate_2,
+            new_location=sample_plate_3,
+            use_gripper=True,
+        )
+        protocol.move_labware(
+            labware=sample_plate_1,
+            new_location=thermocycler,
+            use_gripper=True,
+            drop_offset={"x": 1, "y": 0, "z": 0}
+        )
+        protocol.move_labware(
+            labware=cleanup_plate_2, 
+            new_location=stacker_50_source,
+            use_gripper=True
+        )
+        protocol.move_labware(
+            labware=cleanup_plate_1, 
+            new_location=mag_block,
+            use_gripper=True
+        )
+    else:
+        protocol.move_labware(cleanup_plate_2, stacker_50_source, use_gripper=True)
+        protocol.move_labware(cleanup_plate_1, mag_block, use_gripper=False)
+        protocol.move_labware(sample_plate_3, "A2", use_gripper=True)
+        protocol.move_labware(sample_plate_2, sample_plate_3, use_gripper=False)
+        protocol.move_labware(sample_plate_1, thermocycler, use_gripper=False)
 
     liquid_waste["A1"].load_liquid(
         protocol.define_liquid(
