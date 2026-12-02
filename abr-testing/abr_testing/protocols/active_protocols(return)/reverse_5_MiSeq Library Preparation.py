@@ -20,7 +20,9 @@ metadata = {
     "author": "Opentrons",
     "description": "Reverse nominal transfers and restore the starting deck.",
 }
-requirements = {"robotType": "Flex", "apiLevel": "2.28"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
+
+ABR_TEST = True # True = return tips and lid, False = drop tips and lid
 
 
 def add_parameters(parameters: ParameterContext) -> None:
@@ -29,7 +31,7 @@ def add_parameters(parameters: ParameterContext) -> None:
         variable_name="dot_bottom",
         display_name=".bottom",
         description="Lowest value pipette will go to.",
-        default=0.5,
+        default=0.8,
         choices=[
             {"display_name": "0.0", "value": 0.0},
             {"display_name": "0.1", "value": 0.1},
@@ -193,7 +195,8 @@ def run(protocol: ProtocolContext) -> None:
 
     if column_tip_pickup:
         p96.configure_nozzle_layout(style=COLUMN, start="A1")
-        p96.pick_up_tip(partial_tiprack["A1"])
+        column_tips = partial_tiprack.rows()[0][::-1]
+        p96.pick_up_tip(column_tips.pop(0))
         for column_index in reversed(range(12)):
             reverse_transfer(6, pcr2_plate.rows()[0][column_index], pcr_reagents["A2"])
         p96.return_tip()
@@ -208,7 +211,10 @@ def run(protocol: ProtocolContext) -> None:
 
     if column_tip_pickup:
         p96.configure_nozzle_layout(style=COLUMN, start="A1")
-        p96.pick_up_tip(partial_tiprack["A1"])
+        if ABR_TEST is True:
+            partial_tiprack.reset()
+        column_tips = partial_tiprack.rows()[0][::-1]
+        p96.pick_up_tip(column_tips.pop(0))
         for column_index in reversed(range(12)):
             reverse_transfer(
                 7.5, pcr1_plate.rows()[0][column_index], pcr_reagents["A1"]

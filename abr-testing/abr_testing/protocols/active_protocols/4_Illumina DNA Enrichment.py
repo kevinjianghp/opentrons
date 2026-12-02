@@ -27,7 +27,7 @@ metadata = {
 
 requirements = {
     "robotType": "Flex",
-    "apiLevel": "2.28",
+    "apiLevel": "2.31",
 }
 # CONSTANTS
 
@@ -94,6 +94,7 @@ total_waste_volume = 0.0
 
 RUN = 1
 
+ABR_TEST = True # True = return tips and lid, False = drop tips and lid
 
 def add_parameters(parameters: ParameterContext) -> None:
     """Add parameters."""
@@ -312,7 +313,9 @@ def find_liquid_height_of_all_wells(
         elif total_number_of_wells_in_plate <= 12:
             height = pipette.measure_liquid_height(well)
             dict_of_labware_heights[labware_name, well] = height
-    if pip_channels != pipette.channels:
+    if ABR_TEST is True:
+        pipette.return_tip()
+    elif pip_channels != pipette.channels:
         pipette.drop_tip()
     else:
         pipette.return_tip()
@@ -501,7 +504,10 @@ def run(protocol: ProtocolContext) -> None:
     tiprack_50_2 = protocol.load_labware("opentrons_flex_96_tiprack_50ul", "9")
     # ========== FOURTH ROW ==========
     tiprack_200_3 = protocol.load_labware("opentrons_flex_96_tiprack_200ul", "11")
-    trash_bin = protocol.load_trash_bin("A3")
+    if ABR_TEST is True:
+        return_reservoir = protocol.load_labware("nest_1_reservoir_290ml", "A3", "Return Reservoir")
+    else:
+        trash_bin = protocol.load_trash_bin("A3")
     lid = protocol.load_lid_stack("opentrons_tough_universal_lid", "B4", 2)
     # reagent
     AMPure = reservoir["A1"]
@@ -600,7 +606,7 @@ def run(protocol: ProtocolContext) -> None:
     wells_col_1_to_7 = [well for col in sample_plate_2.columns()[:7] for well in col]
     sample_plate_2.load_empty(wells_col_1_to_7)
 
-    protocol.move_lid(lid, reagent_plate, use_gripper=True)
+    protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": -0.5, "y": 0.5, "z": 0})
     heatershaker.close_labware_latch()
     thermocycler.open_lid()
     if probe_liquid_height_bool:
@@ -692,7 +698,11 @@ def run(protocol: ProtocolContext) -> None:
                     NHB2Vol, sample_plate_1[X].meniscus(z=meniscus_z, target="end")
                 )  # original = ()
                 p50.touch_tip(sample_plate_1[X])
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
 
@@ -708,7 +718,11 @@ def run(protocol: ProtocolContext) -> None:
                 )
                 p50.touch_tip(sample_plate_1[X])
                 # original = ()
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
 
@@ -731,7 +745,11 @@ def run(protocol: ProtocolContext) -> None:
                 p1000.mix(EHB2MixRep, EHB2MixVol)
                 # checked
                 p1000.touch_tip(sample_plate_1[X])
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p50_tips += 1
                 tipcheck()
 
@@ -775,10 +793,12 @@ def run(protocol: ProtocolContext) -> None:
                     thermocycler.set_block_temperature(10)
                 thermocycler.open_lid()
                 if disposable_lid:
-                    if trash_lid:
+                    if ABR_TEST is True:
+                        protocol.move_lid(sample_plate_1, unused_lids, use_gripper=True)
+                    elif trash_lid:
                         protocol.move_lid(sample_plate_1, trash_bin, use_gripper=True)
                     else:
-                        protocol.move_lid(sample_plate_1, deck_riser, use_gripper=True)
+                        protocol.move_lid(sample_plate_1, "B4", use_gripper=True)
             else:
                 protocol.comment("Hybridize off Deck")
 
@@ -812,7 +832,11 @@ def run(protocol: ProtocolContext) -> None:
                 )
                 p1000.touch_tip(sample_plate_2[column_2_list[loop]])
                 # checked
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
             if disposable_lid:
@@ -863,7 +887,11 @@ def run(protocol: ProtocolContext) -> None:
                 p1000.move_to(sample_plate_2[X].top(z=0))
                 p1000.move_to(sample_plate_2[X].top(z=5))
                 p1000.touch_tip(sample_plate_2[X])
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
             # ==============================
@@ -876,7 +904,9 @@ def run(protocol: ProtocolContext) -> None:
 
             thermocycler.open_lid()
             if disposable_lid:
-                if trash_lid:
+                if ABR_TEST is True:
+                    protocol.move_lid(sample_plate_1, unused_lids, use_gripper=True)
+                elif trash_lid:
                     protocol.move_lid(sample_plate_1, trash_bin, use_gripper=True)
                 else:
                     protocol.move_lid(sample_plate_1, "B4", use_gripper=True)
@@ -898,7 +928,11 @@ def run(protocol: ProtocolContext) -> None:
                 p1000.move_to(sample_plate_2[X].bottom(0.5))
                 p1000.aspirate(200, rate=0.25)
                 trash_liquid(protocol, p1000, 200.0, liquid_trash_list)
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
 
@@ -920,7 +954,11 @@ def run(protocol: ProtocolContext) -> None:
                         EEWVol, sample_plate_2[X].bottom(z=dot_bottom)
                     )  # original = ()
                     p1000.touch_tip(sample_plate_2[X])
-                    p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                    if ABR_TEST is True or use_trash_bin is False:
+                        p1000.return_tip()
+                    else:
+                        p1000.drop_tip()
+                    # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                     p200_tips += 1
                     tipcheck()
                 set_hs_speed(
@@ -958,7 +996,11 @@ def run(protocol: ProtocolContext) -> None:
                         float(p1000.current_volume),
                         liquid_trash_list,
                     )
-                    p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                    if ABR_TEST is True or use_trash_bin is False:
+                        p1000.return_tip()
+                    else:
+                        p1000.drop_tip()
+                    # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                     p200_tips += 1
                     tipcheck()
 
@@ -978,7 +1020,11 @@ def run(protocol: ProtocolContext) -> None:
                     EEWVol, sample_plate_2[X].bottom(z=dot_bottom)
                 )  # original = ()
                 p1000.touch_tip(sample_plate_2[X])
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
 
@@ -998,7 +1044,11 @@ def run(protocol: ProtocolContext) -> None:
                 p1000.dispense(
                     TransferSup, sample_plate_2[column_3_list[loop]].bottom(z=1)
                 )
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
 
@@ -1025,7 +1075,11 @@ def run(protocol: ProtocolContext) -> None:
                 trash_liquid(
                     protocol, p1000, float(p1000.current_volume), liquid_trash_list
                 )
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
 
@@ -1038,7 +1092,11 @@ def run(protocol: ProtocolContext) -> None:
                 trash_liquid(
                     protocol, p50, float(p50.current_volume), liquid_trash_list
                 )
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
 
@@ -1058,10 +1116,14 @@ def run(protocol: ProtocolContext) -> None:
                     EluteVol, sample_plate_2[X].bottom(z=dot_bottom)
                 )  # original = ()
                 p50.touch_tip(sample_plate_2[X])
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
-            protocol.move_lid(lid, reagent_plate, use_gripper=True)
+            protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": -0.5, "y": 0.5, "z": 0})
             # ============================================================================================
             # GRIPPER MOVE sample_plate_2 FROM MAGPLATE TO heatershaker
             move_labware_to_hs(protocol, sample_plate_2, heatershaker, hs_adapter)
@@ -1089,7 +1151,11 @@ def run(protocol: ProtocolContext) -> None:
                     TransferSup + 1, sample_plate_1[column_4_list[loop]].bottom(z=1)
                 )
                 p50.touch_tip(sample_plate_1[column_4_list[loop]])
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
 
@@ -1108,7 +1174,11 @@ def run(protocol: ProtocolContext) -> None:
                 p50.move_to(sample_plate_1[X].bottom(z=dot_bottom))  # original = ()
                 p50.mix(ET2MixRep, ET2MixVol)
                 p50.touch_tip(sample_plate_1[X])
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
         if STEP_PCR == 1:
@@ -1124,7 +1194,11 @@ def run(protocol: ProtocolContext) -> None:
                 p50.dispense(
                     PPCVol, sample_plate_1[X].bottom(z=dot_bottom)
                 )  # original = ()
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
             protocol.comment("--> Adding EPM")
@@ -1140,10 +1214,14 @@ def run(protocol: ProtocolContext) -> None:
                 p50.touch_tip(sample_plate_1[X])
                 p50.move_to(sample_plate_1[X].bottom(z=dot_bottom))  # original = ()
                 p50.mix(EPMMixRep, EPMMixVol)
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
-        protocol.move_lid(lid, reagent_plate, use_gripper=True)
+        protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": -0.5, "y": 0.5, "z": 0})
         if DRYRUN is False:
             heatershaker.deactivate_heater()
 
@@ -1183,7 +1261,9 @@ def run(protocol: ProtocolContext) -> None:
 
                 thermocycler.open_lid()
                 if disposable_lid:
-                    if trash_lid:
+                    if ABR_TEST is True:
+                        protocol.move_lid(sample_plate_1, unused_lids, use_gripper=True)
+                    elif trash_lid:
                         protocol.move_lid(sample_plate_1, trash_bin, use_gripper=True)
                     else:
                         protocol.move_lid(sample_plate_1, "B4", use_gripper=True)
@@ -1206,7 +1286,11 @@ def run(protocol: ProtocolContext) -> None:
                     TransferSup + 1, sample_plate_2[column_5_list[loop]].bottom(z=1)
                 )
                 p50.touch_tip(sample_plate_2[column_5_list[loop]])
-                p50.return_tip() if use_trash_bin is False else p50.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p50.return_tip()
+                else:
+                    p50.drop_tip()
+                # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
 
@@ -1236,7 +1320,11 @@ def run(protocol: ProtocolContext) -> None:
                 p1000.move_to(sample_plate_2[X].top(z=5))
                 p1000.move_to(sample_plate_2[X].top(z=0))
                 p1000.move_to(sample_plate_2[X].top(z=5))
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
             # ========NEW HS MIX=========================
@@ -1271,7 +1359,11 @@ def run(protocol: ProtocolContext) -> None:
                 trash_liquid(
                     protocol, p1000, float(p1000.current_volume), liquid_trash_list
                 )
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
 
@@ -1293,7 +1385,11 @@ def run(protocol: ProtocolContext) -> None:
                     p1000.move_to(sample_plate_2[X].top(z=0))
                     p1000.move_to(sample_plate_2[X].top(z=5))
                     p1000.touch_tip(sample_plate_2[X])
-                    p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                    if ABR_TEST is True or use_trash_bin is False:
+                        p1000.return_tip()
+                    else:
+                        p1000.drop_tip()
+                    # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                     p200_tips += 1
                     tipcheck()
 
@@ -1317,7 +1413,11 @@ def run(protocol: ProtocolContext) -> None:
                         float(p1000.current_volume),
                         liquid_trash_list,
                     )
-                    p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                    if ABR_TEST is True or use_trash_bin is False:
+                        p1000.return_tip()
+                    else:
+                        p1000.drop_tip()
+                    # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                     p200_tips += 1
                     tipcheck()
 
@@ -1335,7 +1435,11 @@ def run(protocol: ProtocolContext) -> None:
                 trash_liquid(
                     protocol, p1000, float(p1000.current_volume), liquid_trash_list
                 )
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
 
@@ -1380,7 +1484,11 @@ def run(protocol: ProtocolContext) -> None:
                 p1000.move_to(sample_plate_2.wells_by_name()[X].top(z=5))
                 p1000.move_to(sample_plate_2.wells_by_name()[X].top(z=0))
                 p1000.move_to(sample_plate_2.wells_by_name()[X].top(z=5))
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
                 if DRYRUN is False:
@@ -1416,7 +1524,11 @@ def run(protocol: ProtocolContext) -> None:
                     ),
                 )
                 p1000.touch_tip(sample_plate_1[column_6_list[loop]])
-                p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
+                if ABR_TEST is True or use_trash_bin is False:
+                    p1000.return_tip()
+                else:
+                    p1000.drop_tip()
+                # p1000.return_tip() if use_trash_bin is False else p1000.drop_tip()
                 p200_tips += 1
                 tipcheck()
     liquids_to_probe_at_end = [
@@ -1426,6 +1538,37 @@ def run(protocol: ProtocolContext) -> None:
     protocol.move_lid(reagent_plate, lid, use_gripper=True)
     if probe_liquid_height_bool:
         find_liquid_height_of_all_wells(protocol, p50, liquids_to_probe_at_end)
+
+    if ABR_TEST is True:
+        protocol.comment("Consolidating all water for the reverse protocol.")
+        p1000.reset_tipracks()
+        p1000.pick_up_tip()
+        p1000.liquid_presence_detection = False
+        cleanup_layout = [
+            (
+                reagent_plate,
+                [0, 0, 0, 200, 15, 20, 65, 0, 0, 0, 0, 0],
+            ),
+            (
+                reservoir,
+                [120, 750, 1800, 1000, 96, 1000, 0, 0, 1800, 1800, 1800, 1800],
+            ),
+            (sample_plate_1, [200] * 12),
+            (sample_plate_2, [500] * 8 + [2000] * 4),
+        ]
+        for labware, column_volumes in cleanup_layout:
+            for column, column_volume in zip(labware.columns(), column_volumes):
+                remaining = float(column_volume)
+                while remaining > 0:
+                    chunk = min(remaining, 180.0)
+                    p1000.aspirate(chunk, column[0].bottom(z=0.5))
+                    p1000.dispense(chunk, return_reservoir["A1"].top())
+                    remaining -= chunk
+        p1000.return_tip()
+        p1000.reset_tipracks()
+        p50.reset_tipracks()        
+
+
     if deactivate_modules_bool:
         deactivate_modules(protocol)
 

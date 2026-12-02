@@ -29,8 +29,9 @@ metadata = {
 }
 
 
-requirements = {"robotType": "Flex", "apiLevel": "2.27"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
 
+ABR_TEST = True # True = return tips and lid, False = drop tips and lid
 
 def add_parameters(parameters: ParameterContext) -> None:
     """Parameters."""
@@ -195,7 +196,9 @@ def clean_up_plates(
                 pipette.transfer(
                     vol_transfer, well, liquid_waste.top(), new_tip="never"
                 )
-    if pipette.channels != num_of_active_channels:
+    if ABR_TEST is True:
+        pipette.return_tip()
+    elif pipette.channels != num_of_active_channels:
         pipette.drop_tip()
     else:
         pipette.return_tip()
@@ -298,7 +301,9 @@ def find_liquid_height_of_all_wells(
         elif total_number_of_wells_in_plate <= 12:
             height = pipette.measure_liquid_height(well)
             dict_of_labware_heights[labware_name, well] = height
-    if pip_channels != pipette.channels:
+    if ABR_TEST is True:
+        pipette.return_tip()
+    elif pip_channels != pipette.channels:
         pipette.drop_tip()
     else:
         pipette.return_tip()
@@ -569,7 +574,10 @@ def run(protocol: ProtocolContext) -> None:
     temp_mod_task = temp_module.start_set_temperature(8)
     tc_block_task = thermocycler.start_set_block_temperature(8)
     protocol.wait_for_tasks([tc_block_task, temp_mod_task])
-    protocol.move_lid(pcr1_plate, waste_chute, use_gripper=True)
+    if ABR_TEST is True:
+        protocol.move_lid(pcr1_plate, lid_stack, use_gripper=True)
+    else:
+        protocol.move_lid(pcr1_plate, waste_chute, use_gripper=True)
     column_tips = partial_tiprack.rows()[0][::-1]
     if column_tip_pick_up:
         # Step 3: Dispense PCR1 master mix (avoiding multidispense to maintian accuracy)
@@ -578,7 +586,10 @@ def run(protocol: ProtocolContext) -> None:
         p96.pick_up_tip(column_tips.pop(0))
         for col in range(12):
             transfer(p96, 7.5, pcr_mm1, pcr1_plate.rows()[0][col])
-        p96.drop_tip()
+        if ABR_TEST is True:
+            p96.return_tip()
+        else:
+            p96.drop_tip()
 
     # Step 4: Transfer DNA samples
     all()
@@ -632,7 +643,10 @@ def run(protocol: ProtocolContext) -> None:
     thermocycler.set_block_temperature(8)
     thermocycler.open_lid()
     # Steps 7-8: Move plates
-    protocol.move_lid(pcr1_plate, waste_chute, use_gripper=True)
+    if ABR_TEST is True:
+        protocol.move_lid(pcr1_plate, lid_stack, use_gripper=True)
+    else:
+        protocol.move_lid(pcr1_plate, waste_chute, use_gripper=True)
     protocol.comment("Setting up PCR2")
     protocol.move_labware(pcr1_plate, "B2", use_gripper=True)
 
@@ -640,11 +654,17 @@ def run(protocol: ProtocolContext) -> None:
     # Step 9: Dispense PCR2 master mix
     protocol.comment("Dispensing PCR2 master mix")
     if column_tip_pick_up:
+        if ABR_TEST is True:
+            partial_tiprack.reset()
+            column_tips = partial_tiprack.rows()[0][::-1]
         column()
         p96.pick_up_tip(column_tips.pop(0))
         for col in range(12):
             transfer(p96, 6, pcr_mm2, pcr2_plate.rows()[0][col])
-        p96.drop_tip()
+        if ABR_TEST is True:
+            p96.return_tip()
+        else:
+            p96.drop_tip()
 
     protocol.comment("Rearranging Deck for Dilutions")
     heater_shaker.open_labware_latch()
@@ -699,7 +719,10 @@ def run(protocol: ProtocolContext) -> None:
     )
 
     thermocycler.open_lid()
-    protocol.move_lid(pcr2_plate, waste_chute, use_gripper=True)
+    if ABR_TEST is True:
+        protocol.move_lid(pcr2_plate, lid_stack, use_gripper=True)
+    else:
+        protocol.move_lid(pcr2_plate, waste_chute, use_gripper=True)
 
     # Step 15: Move PCR2 plate
     protocol.comment("Moving PCR2 plate")

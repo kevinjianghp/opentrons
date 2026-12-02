@@ -23,7 +23,7 @@ metadata = {
 
 requirements = {
     "robotType": "Flex",
-    "apiLevel": "2.28",
+    "apiLevel": "2.31",
 }
 
 whichwash = 0
@@ -89,7 +89,7 @@ def add_parameters(parameters: ParameterContext) -> None:
     parameters.add_str(
         variable_name="labware_plate_reader_compatible",
         display_name="Plate Reader Labware",
-        default="hellma_reference_plate",
+        default="corning_96_wellplate_360ul_flat",
         choices=[
             {
                 "display_name": "Corning_96well",

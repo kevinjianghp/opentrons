@@ -19,7 +19,7 @@ metadata = {
     "protocolName": "Reverse Thermo MagMax RNA Extraction: Cells Multi-Channel",
 }
 
-requirements = {"robotType": "Flex", "apiLevel": "2.28"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
 
 
 def add_parameters(parameters: protocol_api.ParameterContext) -> None:
@@ -146,7 +146,7 @@ def run(protocol: protocol_api.ProtocolContext) -> None:
         "opentrons_tough_12_reservoir_22ml", "D2", "Reagent Reservoir 1"
     )
     reagent_reservoir.load_empty(reagent_reservoir.wells())
-    protocol.load_labware("nest_96_wellplate_200ul_flat", "B3", "Hellma Plate")
+    protocol.load_labware("corning_96_wellplate_360ul_flat", "B3", "Hellma Plate")
     plate_reader: AbsorbanceReaderContext = protocol.load_module(  # type: ignore[assignment]
         "absorbanceReaderV1", "A3"
     )

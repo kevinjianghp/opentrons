@@ -20,7 +20,7 @@ metadata = {
 }
 requirements = {
     "robotType": "Flex",
-    "apiLevel": "2.29",
+    "apiLevel": "2.31",
 }
 
 
@@ -72,6 +72,7 @@ def run(protocol: ProtocolContext) -> None:
     MODESPEED = "NORMAL"  # QUICK or NORMAL
     MODETRASH = "RECYCLE"  # MANUAL or RECYCLE
     SCP_Position = "C2"
+    ABR_TEST = True # Ture (No trash nor waste chute, use slot D3 for recycle) or False
     if DRYRUN:
         HYBRIDTIME = 18.0
     else:
@@ -152,7 +153,7 @@ def run(protocol: ProtocolContext) -> None:
     ONDECK_THERMO = True
     ONDECK_TEMP = True
     CUSTOM_OFFSETS = (
-        False  # True:use per instrument specific offsets, False:Don't use offsets
+        True  # True:use per instrument specific offsets, False:Don't use offsets
     )
 
     # =============================== PIPETTE ===============================
@@ -267,7 +268,8 @@ def run(protocol: ProtocolContext) -> None:
             load_name="opentrons_flex_96_tiprack_20ul",
             count=6,  # Active retrieval source for 20µL tips (max capacity)
         )
-        TRASH = protocol.load_waste_chute()
+        if not ABR_TEST:
+            TRASH = protocol.load_waste_chute()
         LW_reservoir = protocol.load_labware(
             "nest_96_wellplate_2ml_deep", "D1", "Liquid Waste Reservoir"
         )
@@ -329,6 +331,7 @@ def run(protocol: ProtocolContext) -> None:
             mb_pick_up_offset = {"x": 0, "y": 0, "z": 0}
             # THERMOCYCLER OFFSETS
             tc_pick_up_offset = {"x": 0, "y": 0, "z": 0}
+            tc_drop_offset = {"x": 0.5, "y": 0, "z": 0}
             # DECK OFFSETS
             deck_drop_offset = {"x": 0, "y": 0, "z": 0}
             deck_pick_up_offset = {"x": 0, "y": 0, "z": 0}
@@ -342,6 +345,7 @@ def run(protocol: ProtocolContext) -> None:
             mb_pick_up_offset = {"x": 0, "y": 0, "z": 0}
             # THERMOCYCLER OFFSETS
             tc_pick_up_offset = {"x": 0, "y": 0, "z": 0}
+            tc_drop_offset = {"x": 0, "y": 0, "z": 0}
             # DECK OFFSETS
             deck_drop_offset = {"x": 0, "y": 0, "z": 0}
             deck_pick_up_offset = {"x": 0, "y": 0, "z": 0}
@@ -548,8 +552,12 @@ def run(protocol: ProtocolContext) -> None:
             #
             if ONDECK_THERMO:
                 thermocycler.open_lid()
-            protocol.comment("MOVING: Plate Lid #1 = sample_plate_1 --> TRASH")
-            protocol.move_lid(sample_plate_1, TRASH, use_gripper=True)
+            if ABR_TEST:
+                protocol.comment("MOVING: Plate Lid #1 = sample_plate_1 --> lids[1]")
+                protocol.move_lid(sample_plate_1, lids, use_gripper=True)
+            else:
+                protocol.comment("MOVING: Plate Lid #1 = sample_plate_1 --> TRASH")
+                protocol.move_lid(sample_plate_1, TRASH, use_gripper=True)
 
         if STEP_POSTRNA:
             protocol.comment("==============================================")
@@ -983,6 +991,7 @@ def run(protocol: ProtocolContext) -> None:
                     labware=sample_plate_2,
                     new_location=thermocycler,
                     use_gripper=True,
+                    drop_offset=tc_drop_offset,
                 )
             else:
                 protocol.move_labware(
@@ -1029,13 +1038,29 @@ def run(protocol: ProtocolContext) -> None:
 
             # ============================================================================================
             if MODETRASH == "RECYCLE":
-                protocol.comment("MOVING: sample_plate_1 = mag_block --> TRASH")
-                protocol.move_labware(
-                    labware=sample_plate_1,
-                    new_location=TRASH,
-                    use_gripper=True,
-                    pick_up_offset=deck_pick_up_offset,
-                )
+                if ABR_TEST:
+                    protocol.comment("TRANSFERRING: sample_plate_1 liquid to Liquid Waste reservoir --> D1")
+                    nozzlecheck("96", tiprack_200_X)
+                    p200.reset_tipracks()
+                    p200.pick_up_tip()
+                    p200.aspirate(100, sample_plate_1["A1"].bottom(z=PCRPlate_Z_offset + 2))
+                    p200.dispense(100, LW_reservoir["A1"].top(z=Deepwell_Z_offset))
+                    p200.return_tip()
+                    protocol.comment("MOVING: sample_plate_1 = mag_block --> D3")
+                    protocol.move_labware(
+                        labware=sample_plate_1,
+                        new_location="D3",
+                        use_gripper=True,
+                        pick_up_offset=deck_pick_up_offset,
+                    )
+                else:
+                    protocol.comment("MOVING: sample_plate_1 = mag_block --> TRASH")
+                    protocol.move_labware(
+                        labware=sample_plate_1,
+                        new_location=TRASH,
+                        use_gripper=True,
+                        pick_up_offset=deck_pick_up_offset,
+                    )
             else:
                 protocol.comment("MOVING: sample_plate_1 = mag_block --> B3")
                 protocol.move_labware(
@@ -1493,6 +1518,7 @@ def run(protocol: ProtocolContext) -> None:
                     labware=sample_plate_2,
                     new_location=thermocycler,
                     use_gripper=True,
+                    drop_offset=tc_drop_offset,
                 )
             else:
                 protocol.move_labware(
@@ -1531,8 +1557,12 @@ def run(protocol: ProtocolContext) -> None:
             #
             if ONDECK_THERMO:
                 thermocycler.open_lid()
-            protocol.comment("MOVING: Plate Lid #1 = sample_plate_2 --> TRASH")
-            protocol.move_lid(sample_plate_2, TRASH, use_gripper=True)
+            if ABR_TEST:
+                protocol.comment("MOVING: Plate Lid #1 = sample_plate_2 --> lids[1]")
+                protocol.move_lid(sample_plate_2, lids, use_gripper=True)
+            else:
+                protocol.comment("MOVING: Plate Lid #1 = sample_plate_2 --> TRASH")
+                protocol.move_lid(sample_plate_2, TRASH, use_gripper=True)
 
         if STEP_CLEANUP_1:
             protocol.comment("==============================================")
@@ -1778,16 +1808,25 @@ def run(protocol: ProtocolContext) -> None:
                     new_location=OFF_DECK,
                     use_gripper=False,
                 )
-            protocol.comment("MOVING: tiprack_200_X = SCP_Position --> B4")
-            protocol.move_labware(
-                labware=tiprack_200_X,
-                new_location=stacker_200_2,
-                use_gripper=True,
-                pick_up_offset=deck_pick_up_offset,
-                drop_offset=deck_drop_offset,
-            )
+            if ABR_TEST:
+                protocol.comment("MOVING: tiprack_200_X = SCP_Position --> A3")
+                protocol.move_labware(
+                    labware=tiprack_200_X,
+                    new_location=tiprack_A3_adapter,
+                    use_gripper=True,
+                    pick_up_offset=deck_pick_up_offset,
+                )
+            else:
+                protocol.comment("MOVING: tiprack_200_X = SCP_Position --> B4")
+                protocol.move_labware(
+                    labware=tiprack_200_X,
+                    new_location=stacker_200_2,
+                    use_gripper=True,
+                    pick_up_offset=deck_pick_up_offset,
+                    drop_offset=deck_drop_offset,
+                )
 
-            protocol.comment("MOVING: CleanupPlate_2 = C4 --> A4")
+            protocol.comment("MOVING: CleanupPlate_2 = C4 --> D4")
             protocol.move_labware(
                 labware=CleanupPlate_2,
                 new_location=stacker_20_2,
@@ -1819,6 +1858,12 @@ def run(protocol: ProtocolContext) -> None:
                     reagent_plate_1.wells_by_name()["A1"].bottom(z=Deep384_Z_offset),
                 )
                 p200.dispense(RSBVol, CleanupPlate_1["A1"].bottom(z=Deepwell_Z_offset))
+                if ABR_TEST:
+                    for i in range(4):
+                        p200.aspirate(20, CleanupPlate_1["A1"].bottom(z=Deepwell_Z_offset))
+                        p200.dispense(20, LW_reservoir["A1"].top(z=Deepwell_Z_offset))
+                        protocol.delay(minutes=0.1)
+                    p200.blow_out(LW_reservoir["A1"].top(z=-7))
                 # Return tips to origin tiprack instead of dropping
                 p200.return_tip()
                 # ===============================================
@@ -1857,13 +1902,37 @@ def run(protocol: ProtocolContext) -> None:
                 use_gripper=True,
             )
             if MODETRASH == "RECYCLE":
-                protocol.comment("MOVING: sample_plate_2 = thermocycler --> TRASH")
-                protocol.move_labware(
-                    labware=sample_plate_2,
-                    new_location=TRASH,
-                    use_gripper=True,
-                    pick_up_offset=deck_pick_up_offset,
-                )
+                if ABR_TEST:
+                    protocol.comment("TRANSFERRING: sample_plate_2 liquid to Liquid Waste reservoir --> D1")
+                    nozzlecheck("96", tiprack_200_X)
+                    p200.reset_tipracks()
+                    p200.pick_up_tip()
+                    p200.aspirate(100, sample_plate_2["A1"].bottom(z=PCRPlate_Z_offset + 2))
+                    p200.dispense(100, LW_reservoir["A1"].top(z=Deepwell_Z_offset))
+                    p200.return_tip()
+                    protocol.comment("MOVING: tiprack_200_X = SCP_Position --> B4")
+                    protocol.move_labware(
+                        labware=tiprack_200_X,
+                        new_location=stacker_200_2,
+                        use_gripper=True,
+                        pick_up_offset=deck_pick_up_offset,
+                        drop_offset=deck_drop_offset,
+                    )
+                    protocol.comment("MOVING: sample_plate_2 = thermocycler --> D3")
+                    protocol.move_labware(
+                        labware=sample_plate_2,
+                        new_location=sample_plate_1,
+                        use_gripper=True,
+                        pick_up_offset=deck_pick_up_offset,
+                    )
+                else:
+                    protocol.comment("MOVING: sample_plate_2 = thermocycler --> TRASH")
+                    protocol.move_labware(
+                        labware=sample_plate_2,
+                        new_location=TRASH,
+                        use_gripper=True,
+                        pick_up_offset=deck_pick_up_offset,
+                    )
             else:
                 protocol.comment("MOVING: sample_plate_2 = thermocycler --> B3")
                 protocol.move_labware(
@@ -1886,6 +1955,7 @@ def run(protocol: ProtocolContext) -> None:
                     labware=sample_plate_3,
                     new_location=thermocycler,
                     use_gripper=True,
+                    drop_offset=tc_drop_offset,
                 )
             else:
                 protocol.move_labware(
@@ -1978,7 +2048,7 @@ def run(protocol: ProtocolContext) -> None:
             p200.reset_tipracks()
             p200.pick_up_tip()
             # ===============================================
-            for loop, X in enumerate("A1"):
+            for loop, X in enumerate[str]("A1"):
                 p200.aspirate(EHB2Vol, EHB2.bottom(z=0.9))
                 p200.dispense(EHB2Vol, sample_plate_3["A1"].bottom(z=1))
                 p200.blow_out(sample_plate_3["A1"].bottom(z=1))
@@ -2054,13 +2124,23 @@ def run(protocol: ProtocolContext) -> None:
                 drop_offset=deck_drop_offset,
             )
             if MODETRASH == "RECYCLE":
-                protocol.comment("MOVING: CleanupPlate_1 = mag_block --> TRASH")
-                protocol.move_labware(
-                    labware=CleanupPlate_1,
-                    new_location=TRASH,
-                    use_gripper=True,
-                    pick_up_offset=mb_pick_up_offset,
-                )
+                if ABR_TEST:
+                    protocol.comment("MOVING: CleanupPlate_1 = mag_block --> C4")
+                    protocol.move_labware(
+                        labware=CleanupPlate_1,
+                        new_location=stacker_20_1,
+                        use_gripper=True,
+                        pick_up_offset=mb_pick_up_offset,
+                        drop_offset=deck_drop_offset,
+                    )
+                else:
+                    protocol.comment("MOVING: CleanupPlate_1 = mag_block --> TRASH")
+                    protocol.move_labware(
+                        labware=CleanupPlate_1,
+                        new_location=TRASH,
+                        use_gripper=True,
+                        pick_up_offset=mb_pick_up_offset,
+                    )
             else:
                 protocol.comment("MOVING: CleanupPlate_1 = mag_block --> B3")
                 protocol.move_labware(
@@ -2174,7 +2254,7 @@ def run(protocol: ProtocolContext) -> None:
             p200.move_to(LW_reservoir["A1"].top(z=-7))
             protocol.delay(minutes=0.1)
             p200.blow_out(LW_reservoir["A1"].top(z=-7))
-            p200.aspirate(20)
+            p200.aspirate(20) # may by adjusted here
             p200.return_tip()
             # ===============================================
 
@@ -2627,6 +2707,15 @@ def run(protocol: ProtocolContext) -> None:
             # ===============================================
 
             # ============================================================================================
+            if ABR_TEST:
+                protocol.comment("MOVING: CleanupPlate_1 = stacker_20_1 --> B4")
+                protocol.move_labware(
+                    labware=CleanupPlate_1,
+                    new_location=stacker_200_2,
+                    use_gripper=True,
+                    pick_up_offset=deck_pick_up_offset,
+                    drop_offset=deck_drop_offset,
+                )
             protocol.comment("MOVING: tiprack_20_X = SCP_Position --> C4")
             protocol.move_labware(
                 labware=tiprack_20_X,
@@ -2866,6 +2955,22 @@ def run(protocol: ProtocolContext) -> None:
             p200.aspirate(20, rate=0.25)
             p200.dispense(20, sample_plate_3["A1"].bottom(z=1))
             p200.return_tip()
+            # ===============================================
+            if ABR_TEST:
+                nozzlecheck("R8", tiprack_200_XX)
+                p200.reset_tipracks()
+                p200.pick_up_tip()
+                p200.aspirate(100, sample_plate_3["A1"].bottom(z=1))
+                p200.dispense(100, LW_reservoir["A1"].top(z=-7))
+                protocol.delay(minutes=0.1)
+                p200.blow_out(LW_reservoir["A1"].top(z=-7))
+                p200.return_tip()
+                p200.reset_tipracks()
+                p200.pick_up_tip()
+                p200.aspirate(120, LW_reservoir["A1"].top(z=-7))
+                p200.dispense(120, ETOH_reservoir["A1"].top(z=0))
+                p200.blow_out(ETOH_reservoir["A1"].top(z=0))
+                p200.return_tip()
             # ===============================================
 
             while len(stacker_20_1.get_stored_labware()) != 0:

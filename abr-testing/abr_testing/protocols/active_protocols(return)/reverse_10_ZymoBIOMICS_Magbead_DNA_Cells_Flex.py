@@ -18,7 +18,7 @@ metadata = {
     "protocolName": "Reverse Flex ZymoBIOMICS Magbead DNA Extraction: Cells",
 }
 
-requirements = {"robotType": "Flex", "apiLevel": "2.28"}
+requirements = {"robotType": "Flex", "apiLevel": "2.31"}
 
 LYSIS_START_VOLUME = 12320.0
 BINDING_START_VOLUME = 11875.0
