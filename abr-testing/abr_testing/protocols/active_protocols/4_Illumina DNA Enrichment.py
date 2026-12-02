@@ -606,7 +606,7 @@ def run(protocol: ProtocolContext) -> None:
     wells_col_1_to_7 = [well for col in sample_plate_2.columns()[:7] for well in col]
     sample_plate_2.load_empty(wells_col_1_to_7)
 
-    protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": 1, "y": 0, "z": 0})
+    protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": -0.5, "y": 0.5, "z": 0})
     heatershaker.close_labware_latch()
     thermocycler.open_lid()
     if probe_liquid_height_bool:
@@ -1123,7 +1123,7 @@ def run(protocol: ProtocolContext) -> None:
                 # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
-            protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": 1, "y": 0, "z": 0})
+            protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": -0.5, "y": 0.5, "z": 0})
             # ============================================================================================
             # GRIPPER MOVE sample_plate_2 FROM MAGPLATE TO heatershaker
             move_labware_to_hs(protocol, sample_plate_2, heatershaker, hs_adapter)
@@ -1221,7 +1221,7 @@ def run(protocol: ProtocolContext) -> None:
                 # p50.return_tip() if use_trash_bin is False else p50.drop_tip()
                 p50_tips += 1
                 tipcheck()
-        protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": 1, "y": 0, "z": 0})
+        protocol.move_lid(lid, reagent_plate, use_gripper=True, drop_offset={"x": -0.5, "y": 0.5, "z": 0})
         if DRYRUN is False:
             heatershaker.deactivate_heater()
 
