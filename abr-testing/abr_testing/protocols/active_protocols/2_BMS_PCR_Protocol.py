@@ -183,7 +183,6 @@ def run(protocol: ProtocolContext) -> None:
     if ABR_TEST:
         import csv
         with open('/userfs/media/sda1/2_samplevols.csv', newline='') as csv_file:
-        # with open('/Users/kevin_jiang/Downloads/2_samplevols.csv', newline='') as csv_file:
             parsed_csv = list(csv.reader(csv_file, delimiter=',', skipinitialspace=True))
             csv_file.close()
     else:
@@ -341,6 +340,7 @@ def run(protocol: ProtocolContext) -> None:
         if mmx_tube_check != mmx_tube:
             if ABR_TEST is True:
                 p50.return_tip()
+                p50.reset_tipracks()
                 p50.pick_up_tip()
             else:
                 p50.drop_tip()
